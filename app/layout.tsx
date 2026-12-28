@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Crypto Candles",
-  description: "Live candlestick charts for popular cryptocurrencies.",
+  description: "Live candlestick charts for hundreds of cryptocurrencies.",
 };
 
 export const viewport: Viewport = { colorScheme: "dark", themeColor: "#10141b" };

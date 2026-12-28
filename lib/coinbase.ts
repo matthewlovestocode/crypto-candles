@@ -1,5 +1,58 @@
 import type { Candle, Coin, Interval } from "./markets";
 
+/** How often live prices are reloaded. */
+export const REFRESH_MS = 15_000;
+
+const API = "https://api.exchange.coinbase.com";
+
+async function getJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(API + path, init);
+  if (!res.ok) throw new Error(`Coinbase responded with ${res.status}`);
+  return (await res.json()) as T;
+}
+
+interface Product {
+  id: string;
+  base_currency: string;
+  quote_currency: string;
+  /** Smallest price step, such as "0.01". */
+  quote_increment: string;
+  status: string;
+  trading_disabled: boolean;
+}
+
+type Stats = Record<string, { stats_24hour?: { last?: string; volume?: string } }>;
+
+/** Every coin trading in USD on Coinbase, most traded in the last 24 hours first. */
+export async function getCoins(): Promise<Coin[]> {
+  const [products, currencies, stats] = await Promise.all([
+    getJson<Product[]>("/products"),
+    getJson<{ id: string; name: string }[]>("/currencies"),
+    // Only used for ordering, so the list still works without it.
+    getJson<Stats>("/products/stats").catch((): Stats => ({})),
+  ]);
+  const names = new Map(currencies.map((c) => [c.id, c.name]));
+  // Coinbase says "Ether", but people search for "Ethereum".
+  names.set("ETH", "Ethereum");
+  const dollarVolume = (id: string) => {
+    const day = stats[id]?.stats_24hour;
+    return Number(day?.last ?? 0) * Number(day?.volume ?? 0) || 0;
+  };
+
+  return products
+    .filter((p) => p.quote_currency === "USD" && p.status === "online" && !p.trading_disabled)
+    .map((p) => ({
+      volume: dollarVolume(p.id),
+      coin: {
+        symbol: p.base_currency,
+        name: names.get(p.base_currency) ?? p.base_currency,
+        decimals: p.quote_increment.split(".")[1]?.length ?? 0,
+      },
+    }))
+    .sort((a, b) => b.volume - a.volume || a.coin.name.localeCompare(b.coin.name))
+    .map(({ coin }) => coin);
+}
+
 // Coinbase rows are [time, low, high, open, close, volume], newest first.
 type Row = [number, number, number, number, number, number];
 
@@ -9,13 +62,13 @@ export async function getCandles(
   interval: Interval,
   signal: AbortSignal,
 ): Promise<Candle[]> {
-  const res = await fetch(
-    `https://api.exchange.coinbase.com/products/${coin.symbol}-USD/candles?granularity=${interval.seconds}`,
-    // Coinbase allows caching for minutes, which would freeze the live price.
+  // Coinbase's CDN keeps each URL for 5 minutes, which would freeze the live price. Changing the
+  // URL once per refresh gets current data while visitors can still share a cached copy.
+  const refresh = Math.floor(Date.now() / REFRESH_MS);
+  const rows = await getJson<Row[]>(
+    `/products/${coin.symbol}-USD/candles?granularity=${interval.seconds}&refresh=${refresh}`,
     { cache: "no-store", signal },
   );
-  if (!res.ok) throw new Error(`Coinbase responded with ${res.status}`);
-  const rows = (await res.json()) as Row[];
   return rows
     .map(([time, low, high, open, close, volume]) => ({ time, open, high, low, close, volume }))
     .sort((a, b) => a.time - b.time);

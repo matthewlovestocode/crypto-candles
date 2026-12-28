@@ -8,18 +8,15 @@ export interface Candle {
   volume: number;
 }
 
-/** `decimals` is how many decimal places prices are shown with. */
-export const COINS = [
-  { symbol: "BTC", name: "Bitcoin", decimals: 2 },
-  { symbol: "ETH", name: "Ethereum", decimals: 2 },
-  { symbol: "SOL", name: "Solana", decimals: 2 },
-  { symbol: "XRP", name: "XRP", decimals: 4 },
-  { symbol: "DOGE", name: "Dogecoin", decimals: 5 },
-  { symbol: "ADA", name: "Cardano", decimals: 5 },
-  { symbol: "LTC", name: "Litecoin", decimals: 3 },
-  { symbol: "LINK", name: "Chainlink", decimals: 3 },
-  { symbol: "AVAX", name: "Avalanche", decimals: 3 },
-] as const;
+export interface Coin {
+  symbol: string;
+  name: string;
+  /** How many decimal places prices are shown with. */
+  decimals: number;
+}
+
+/** Shown first, before the full coin list has loaded. */
+export const DEFAULT_COIN: Coin = { symbol: "BTC", name: "Bitcoin", decimals: 2 };
 
 /** Coinbase only supports these candle sizes. */
 export const INTERVALS = [
@@ -31,5 +28,4 @@ export const INTERVALS = [
   { id: "1d", label: "1 day", seconds: 86400 },
 ] as const;
 
-export type Coin = (typeof COINS)[number];
 export type Interval = (typeof INTERVALS)[number];

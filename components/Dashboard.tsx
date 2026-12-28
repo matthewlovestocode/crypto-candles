@@ -1,20 +1,28 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import CandleChart from "./CandleChart";
+import CoinPicker from "./CoinPicker";
 import HowToRead from "./HowToRead";
-import { getCandles } from "@/lib/coinbase";
-import { COINS, INTERVALS, type Candle, type Coin, type Interval } from "@/lib/markets";
+import { REFRESH_MS, getCandles, getCoins } from "@/lib/coinbase";
+import { DEFAULT_COIN, INTERVALS, type Candle, type Coin, type Interval } from "@/lib/markets";
 
-const REFRESH_MS = 15_000;
 const NO_CANDLES: Candle[] = [];
 
 export default function Dashboard() {
-  const [coin, setCoin] = useState<Coin>(COINS[0]);
+  const [coin, setCoin] = useState<Coin>(DEFAULT_COIN);
+  const [coins, setCoins] = useState<Coin[] | null>(null);
+  const [coinsFailed, setCoinsFailed] = useState(false);
   const [interval, setInterval] = useState<Interval>(INTERVALS[3]);
   const [data, setData] = useState<{ key: string; candles: Candle[] } | null>(null);
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const [hoverTime, setHoverTime] = useState<number | null>(null);
+
+  const loadCoins = useCallback(() => {
+    setCoinsFailed(false);
+    getCoins().then(setCoins, () => setCoinsFailed(true));
+  }, []);
+  useEffect(loadCoins, [loadCoins]);
 
   const key = `${coin.symbol}:${interval.id}`;
 
@@ -45,7 +53,8 @@ export default function Dashboard() {
   }, [coin, interval, key]);
 
   // Never show the previous coin's candles under the new coin's name.
-  const candles = data?.key === key ? data.candles : NO_CANDLES;
+  const loaded = data?.key === key;
+  const candles = loaded ? data.candles : NO_CANDLES;
   const failed = failedKey === key;
   const last = candles.at(-1);
   const shown = candles.find((c) => c.time === hoverTime) ?? last;
@@ -66,19 +75,13 @@ export default function Dashboard() {
           </h1>
           <p className="price">{last ? `$${price(last.close)}` : "–"}</p>
         </div>
-        <label>
-          <span className="muted">Coin</span>
-          <select
-            value={coin.symbol}
-            onChange={(e) => setCoin(COINS.find((c) => c.symbol === e.target.value)!)}
-          >
-            {COINS.map((c) => (
-              <option key={c.symbol} value={c.symbol}>
-                {c.name} ({c.symbol})
-              </option>
-            ))}
-          </select>
-        </label>
+        <CoinPicker
+          coins={coins}
+          failed={coinsFailed}
+          onRetry={loadCoins}
+          selected={coin}
+          onSelect={setCoin}
+        />
       </header>
 
       <div className="intervals" role="group" aria-label="Time per candle">
@@ -119,7 +122,11 @@ export default function Dashboard() {
           />
           {candles.length === 0 && (
             <p className="overlay" role="status">
-              {failed ? "Couldn’t load prices. Retrying shortly." : "Loading prices…"}
+              {failed
+                ? "Couldn’t load prices. Retrying shortly."
+                : loaded
+                  ? "No recent trades at this candle size. Try a longer one."
+                  : "Loading prices…"}
             </p>
           )}
         </div>

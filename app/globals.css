@@ -32,9 +32,7 @@ h2 { font-size: 16px; margin-bottom: 4px; }
 .muted { color: var(--muted); }
 .price { font-size: 36px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
 
-label { display: grid; gap: 4px; font-size: 14px; }
-
-select, button {
+input, button {
   font: inherit;
   color: var(--text);
   background: var(--panel);
@@ -45,9 +43,10 @@ select, button {
   cursor: pointer;
 }
 
-/* Browsers push their built-in arrow against the edge, so draw one with proper spacing. */
-select {
+/* Our own arrow: browsers push the built-in one hard against the edge. */
+.dropdown {
   appearance: none;
+  text-align: left;
   padding-right: 38px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%239aa5b5' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
@@ -55,9 +54,45 @@ select {
   background-size: 12px 8px;
 }
 
-button:hover, select:hover { border-color: var(--muted); }
+button:hover, input:hover { border-color: var(--muted); }
 button[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
 :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+.picker { position: relative; display: grid; gap: 4px; min-width: 240px; font-size: 14px; }
+.picker button { font-size: 16px; }
+.popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  width: 340px;
+  padding: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+}
+/* 16px text stops iPhones zooming in when the box is tapped. */
+.popover input { width: 100%; font-size: 16px; background: var(--bg); cursor: text; }
+.popover input::placeholder { color: var(--muted); opacity: 1; }
+.popover ul { list-style: none; padding: 0; margin: 8px 0; max-height: 320px; overflow-y: auto; }
+.popover li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 16px;
+  cursor: pointer;
+}
+.popover li:hover, .popover li.active { background: var(--line); }
+.popover li[aria-selected="true"] { font-weight: 600; }
+.popover p { padding: 0 12px 4px; }
+
+@media (max-width: 600px) {
+  .picker { width: 100%; }
+  .popover { left: 0; width: auto; }
+}
 
 .intervals { display: flex; flex-wrap: wrap; gap: 6px; margin: 20px 0 12px; }
 
