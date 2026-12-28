@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import CandleChart from "./CandleChart";
 import HowToRead from "./HowToRead";
+import { getCandles } from "@/lib/coinbase";
 import { COINS, INTERVALS, type Candle, type Coin, type Interval } from "@/lib/markets";
 
 const REFRESH_MS = 15_000;
@@ -22,11 +23,7 @@ export default function Dashboard() {
 
     async function load() {
       try {
-        const res = await fetch(`/api/candles?coin=${coin.symbol}&interval=${interval.id}`, {
-          signal: controller.signal,
-        });
-        if (!res.ok) throw new Error(`Request failed with ${res.status}`);
-        const { candles } = (await res.json()) as { candles: Candle[] };
+        const candles = await getCandles(coin, interval, controller.signal);
         setData({ key, candles });
         setFailedKey(null);
       } catch {

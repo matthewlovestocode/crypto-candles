@@ -17,10 +17,10 @@ Then open http://localhost:3000.
 
 1. Push this folder to a GitHub repository.
 2. In Render, choose **New > Blueprint** and pick the repository. Render reads `render.yaml`.
-3. Approve the free web service.
+3. Approve the static site.
 
-Free services go to sleep when nobody is using them, so the first visit after a quiet spell can
-take about a minute.
+The site is plain static files, so it is free to host and never goes to sleep. Each visitor's
+browser gets prices straight from Coinbase.
 
 ## Change the coins
 
