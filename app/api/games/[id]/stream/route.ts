@@ -1,0 +1,65 @@
+import type { NextRequest } from "next/server";
+import type { GameUpdate } from "@/lib/game";
+import { findPublicGame } from "@/lib/server/games";
+import { currentPlayer } from "@/lib/server/players";
+import { join, roomState } from "@/lib/server/rooms";
+
+/** Regular traffic keeps proxies from closing a quiet connection. */
+const HEARTBEAT_MS = 20_000;
+
+/** Sends a game's state now and after every change, as server-sent events. */
+export async function GET(request: NextRequest, { params }: RouteContext<"/api/games/[id]/stream">) {
+  const { id } = await params;
+  const found = findPublicGame(id);
+  if (!found) return new Response("Not found", { status: 404 });
+
+  const asPlayer = request.nextUrl.searchParams.get("role") === "player";
+  const isPlayer = asPlayer && (await currentPlayer())?.id === found.playerId;
+
+  const encoder = new TextEncoder();
+  let stop = () => {};
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const send = (text: string) => controller.enqueue(encoder.encode(text));
+      const heartbeat = setInterval(() => send(": still here\n\n"), HEARTBEAT_MS);
+      let leave = () => {};
+      stop = () => {
+        clearInterval(heartbeat);
+        leave();
+      };
+      const end = () => {
+        stop();
+        try {
+          controller.close();
+        } catch {
+          // The visitor has already gone.
+        }
+      };
+      leave = join(id, isPlayer ? "player" : "watcher", (event) => {
+        const current = event === "closed" ? null : findPublicGame(id);
+        if (!current) {
+          send("event: closed\ndata: {}\n\n");
+          end();
+          return;
+        }
+        const update: GameUpdate = {
+          game: current.game,
+          nickname: current.nickname,
+          ...roomState(id),
+        };
+        send(`data: ${JSON.stringify(update)}\n\n`);
+      });
+      if (request.signal.aborted) end();
+      else request.signal.addEventListener("abort", end);
+    },
+    cancel: () => stop(),
+  });
+  return new Response(body, {
+    headers: {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache, no-transform",
+      // Asks proxies to pass each event on at once.
+      "X-Accel-Buffering": "no",
+    },
+  });
+}

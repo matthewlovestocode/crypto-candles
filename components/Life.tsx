@@ -22,7 +22,8 @@ interface Props {
   game: Game;
   /** What the portfolio is worth, or null while prices load. */
   worth: number | null;
-  onChange: (game: Game) => void;
+  /** Left out for people watching, who can look but not buy. */
+  onChange?: (game: Game) => void;
 }
 
 export default function Life({ game, worth, onChange }: Props) {
@@ -33,6 +34,7 @@ export default function Life({ game, worth, onChange }: Props) {
   const offer = (item: Item) => {
     const price = priceCents(item, game.startingCents);
     if (game.level < item.level) return <span className="muted">Level {item.level}</span>;
+    if (!onChange) return <span className="muted">{wholeDollars(price)}</span>;
     return (
       <button
         type="button"
@@ -60,7 +62,7 @@ export default function Life({ game, worth, onChange }: Props) {
               {offer(next)}
             </div>
           ) : (
-            <p>You made it to the top.</p>
+            <p>The top of the ladder.</p>
           )}
         </div>
       </div>
@@ -68,7 +70,11 @@ export default function Life({ game, worth, onChange }: Props) {
       <div className="life-columns">
         <div className="box stack">
           <LevelProgress game={game} worth={worth} />
-          <CashOut game={game} onChange={onChange} />
+          <div className="spending">
+            <h3>Spending money</h3>
+            <p className="worth num">{dollars(game.walletCents)}</p>
+          </div>
+          {onChange && <CashOut game={game} onChange={onChange} />}
         </div>
         <div className="box">
           <h2>Things</h2>
@@ -112,7 +118,7 @@ function LevelProgress({ game, worth }: { game: Game; worth: number | null }) {
       <progress value={done} aria-label={`Progress to level ${game.level + 1}`} />
       <p className="muted num">
         {total === null ? "…" : dollars(total)} of {wholeDollars(to)} for level {game.level + 1}.
-        Cashed-out money counts, even after you spend it.
+        Cashed-out money counts, even once it’s spent.
       </p>
     </div>
   );
@@ -138,11 +144,7 @@ function CashOut({ game, onChange }: { game: Game; onChange: (game: Game) => voi
   }
 
   return (
-    <form className="stack cash-out" onSubmit={onSubmit}>
-      <div>
-        <h3>Spending money</h3>
-        <p className="worth num">{dollars(game.walletCents)}</p>
-      </div>
+    <form className="stack" onSubmit={onSubmit}>
       <label className="field">
         Cash out from trading, in dollars
         <span className="input-row">

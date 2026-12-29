@@ -1,19 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import HowToRead from "./HowToRead";
 import Life from "./Life";
 import Market from "./Market";
 import OrderForm from "./OrderForm";
 import Portfolio from "./Portfolio";
 import Portrait from "./Portrait";
-import { updateLevel } from "@/app/actions";
-import { getCoins } from "@/lib/coinbase";
+import { showCoin, updateLevel } from "@/app/actions";
 import type { Game } from "@/lib/game";
 import { HOMES, THINGS, currentHome, levelFor, totalCents } from "@/lib/life";
 import { DEFAULT_COIN, type Coin } from "@/lib/markets";
 import { netWorthCents } from "@/lib/rules";
+import { useCoins } from "@/lib/useCoins";
+import { useGameStream } from "@/lib/useGameStream";
 import { useLivePrices } from "@/lib/useLivePrices";
 
 /** How long to wait before asking again when the server disagrees about a new level. */
@@ -22,18 +24,23 @@ const LEVEL_RETRY_MS = 15_000;
 export default function GameScreen({ initialGame }: { initialGame: Game }) {
   const [game, setGame] = useState(initialGame);
   const [coin, setCoin] = useState<Coin>(DEFAULT_COIN);
-  const [coins, setCoins] = useState<Coin[] | null>(null);
-  const [coinsFailed, setCoinsFailed] = useState(false);
-
-  const loadCoins = useCallback(() => {
-    setCoinsFailed(false);
-    getCoins().then(setCoins, () => setCoinsFailed(true));
-  }, []);
-  useEffect(loadCoins, [loadCoins]);
-
-  const bySymbol = useMemo(() => new Map(coins?.map((c) => [c.symbol, c])), [coins]);
+  const [watching, setWatching] = useState(0);
+  const { coins, failed, retry, bySymbol } = useCoins();
   const { prices } = useLivePrices([coin.symbol, ...game.holdings.map((h) => h.coin)]);
   const worth = netWorthCents(game.cashCents, game.holdings, prices);
+
+  const router = useRouter();
+  const connected = useGameStream(game.id, "player", {
+    onUpdate: (update) => {
+      setGame(update.game);
+      setWatching(update.watching);
+    },
+    onClosed: () => router.push("/"),
+  });
+  // Let people watching see the same coin. Sent again after reconnecting, in case it was missed.
+  useEffect(() => {
+    if (connected) showCoin(game.id, coin.symbol).catch(() => {});
+  }, [connected, game.id, coin.symbol]);
 
   // The server decides the level. This only asks it to look when a new one seems to be reached.
   const [newLevel, setNewLevel] = useState<number | null>(null);
@@ -65,6 +72,7 @@ export default function GameScreen({ initialGame }: { initialGame: Game }) {
           <h1>Mr. Anderson</h1>
         </div>
         <p className="row">
+          {watching > 0 && <span className="muted">{watching} watching</span>}
           <a href="#life">
             Level {game.level}, {currentHome(game).name}
           </a>
@@ -90,8 +98,8 @@ export default function GameScreen({ initialGame }: { initialGame: Game }) {
             coin={coin}
             onSelectCoin={setCoin}
             coins={coins}
-            coinsFailed={coinsFailed}
-            onRetryCoins={loadCoins}
+            coinsFailed={failed}
+            onRetryCoins={retry}
           />
           <Life game={game} worth={worth} onChange={setGame} />
         </div>

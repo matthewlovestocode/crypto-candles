@@ -55,7 +55,7 @@ export function levelFor(total: number, startingCents: number): number {
   return level;
 }
 
-export function currentHome(game: Game) {
+export function currentHome(game: Pick<Game, "owned">) {
   return HOMES.findLast((home) => home.price === 0 || game.owned.includes(home.id)) ?? HOMES[0];
 }
 

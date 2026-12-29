@@ -19,8 +19,10 @@ somewhere else.
 
 - **Players** have a nickname and a recovery code, which signs them in on another device.
 - **Saves:** each player has three slots, and a game is saved after every trade.
-- **Trades** happen on the server at Coinbase's current price: you buy at the lowest offer and sell
-  at the highest bid.
+- **Trades** happen on the server against Coinbase's current offers, best price first. Big
+  orders in quiet coins get a worse price, as on a real exchange.
+- **Lobby:** the start screen lists games being played and a leaderboard ranked by percent gain.
+  Anyone can watch any game live.
 - **Levels** come from a game's total: the portfolio plus everything ever cashed out. They never
   drop. Each one unlocks a home and a thing to buy.
 - **Cashing out** turns trading cash into spending money for homes and things. It can't go back.

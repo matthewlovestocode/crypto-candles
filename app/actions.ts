@@ -6,6 +6,8 @@ import type { Game } from "@/lib/game";
 import { RuleError, type Side } from "@/lib/rules";
 import * as games from "@/lib/server/games";
 import * as players from "@/lib/server/players";
+import { tradableCoins } from "@/lib/server/prices";
+import { setCoin } from "@/lib/server/rooms";
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -79,4 +81,14 @@ export async function buyItem(gameId: string, itemId: string): Promise<Result<Ga
 
 export async function updateLevel(gameId: string): Promise<Result<Game>> {
   return change((id) => games.updateLevel(id, String(gameId)));
+}
+
+/** Tells people watching which coin the player is looking at. */
+export async function showCoin(gameId: string, coin: string): Promise<Result<void>> {
+  return attempt(async () => {
+    const player = await players.requirePlayer();
+    if (!games.findGame(player.id, String(gameId))) throw new RuleError("This game no longer exists.");
+    if (!(await tradableCoins()).has(coin)) throw new RuleError("That coin can't be shown.");
+    setCoin(gameId, coin);
+  });
 }

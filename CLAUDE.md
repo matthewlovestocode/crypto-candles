@@ -10,6 +10,9 @@
   chevron.
 - **Prices and money:** the server decides every trade price (`lib/server/games.ts`). Never accept a
   price, quantity or balance from the browser. Money rules live in `lib/rules.ts`.
+- **Live updates:** every change to a game goes through `change()` in `lib/server/games.ts`, which
+  tells everyone who has it open (`lib/server/rooms.ts`). Rooms live in memory, so the game must run
+  as a single server process.
 - **Life ladder:** levels, homes, things and their prices live in `lib/life.ts`, as multiples of the
   starting money.
 - **Storage:** SQLite through Node's built-in `node:sqlite`, in `data/` (or `DATA_DIR`). To change

@@ -26,9 +26,39 @@ export interface Fill {
 /** A rule the player broke. The message is shown to them. */
 export class RuleError extends Error {}
 
-function checkOrder(cents: number, price: number) {
+/** Offers from real traders, best price first: [price, how many coins]. */
+export type Offers = [price: number, size: number][];
+
+function checkAmount(cents: number) {
   if (!Number.isSafeInteger(cents) || cents < 0) throw new RuleError("Enter an amount in dollars.");
-  if (!Number.isFinite(price) || price <= 0) throw new RuleError("There's no price for this coin right now.");
+  if (cents < MIN_ORDER_CENTS) throw new RuleError("The smallest order is $1.");
+}
+
+/**
+ * How many coins it takes to use up `dollars`, going through the offers from the best price on.
+ * This is why a big order in a quiet coin gets a worse price, as it would on a real exchange.
+ */
+function coinsFor(offers: Offers, dollars: number): number {
+  let left = dollars;
+  let coins = 0;
+  for (const [price, size] of offers) {
+    if (left <= price * size) return coins + left / price;
+    left -= price * size;
+    coins += size;
+  }
+  throw new RuleError("Not enough people are trading this coin right now. Try a smaller amount.");
+}
+
+/** What selling `coins` brings in, going through the offers from the best price on. */
+function dollarsFor(offers: Offers, coins: number): number {
+  let left = coins;
+  let dollars = 0;
+  for (const [price, size] of offers) {
+    if (left <= size) return dollars + left * price;
+    left -= size;
+    dollars += size * price;
+  }
+  throw new RuleError("Not enough people are buying this coin right now. Try a smaller amount.");
 }
 
 /** `cents` is how much to spend, or "all" for all the cash. */
@@ -37,13 +67,12 @@ export function buy(
   cashCents: number,
   held: Holding | null,
   cents: number | "all",
-  price: number,
+  asks: Offers,
 ): Fill {
   const spend = cents === "all" ? cashCents : cents;
-  checkOrder(spend, price);
+  checkAmount(spend);
   if (spend > cashCents) throw new RuleError("You don't have that much cash.");
-  if (spend < MIN_ORDER_CENTS) throw new RuleError("The smallest order is $1.");
-  const quantity = spend / 100 / price;
+  const quantity = coinsFor(asks, spend / 100);
   return {
     quantity,
     cents: spend,
@@ -57,18 +86,18 @@ export function buy(
 }
 
 /** `cents` is how many dollars' worth to sell, or "all" for the whole holding. */
-export function sell(held: Holding | null, cents: number | "all", price: number): Fill {
+export function sell(held: Holding | null, cents: number | "all", bids: Offers): Fill {
   if (!held) throw new RuleError("You don't own any of this coin.");
-  const worth = held.quantity * price * 100;
-  const wanted = cents === "all" ? 0 : cents;
-  checkOrder(wanted, price);
-  // Allow for the price slipping by under a cent since the player looked.
-  if (wanted > worth + 1) throw new RuleError("You don't own that much of this coin.");
-  if (cents !== "all" && wanted < MIN_ORDER_CENTS) throw new RuleError("The smallest order is $1.");
+  if (cents !== "all") checkAmount(cents);
 
-  // Selling to within a cent of everything sells everything, so no dust is left behind.
-  if (cents === "all" || worth - wanted < 1) {
-    const received = Math.floor(worth + 1e-6);
+  const quantity = cents === "all" ? held.quantity : coinsFor(bids, cents / 100);
+  // Allow for the price slipping a little since the player looked.
+  if (quantity > held.quantity * 1.0001) {
+    throw new RuleError("Yours would sell for less than that right now. Use All to sell everything.");
+  }
+  // Selling all but a sliver sells everything, so no dust is left behind.
+  if (cents === "all" || quantity > held.quantity * 0.9999) {
+    const received = Math.floor(dollarsFor(bids, held.quantity) * 100 + 1e-6);
     return {
       quantity: held.quantity,
       cents: received,
@@ -76,13 +105,12 @@ export function sell(held: Holding | null, cents: number | "all", price: number)
       profitCents: received - held.costCents,
     };
   }
-  const quantity = wanted / 100 / price;
   const cost = Math.round(held.costCents * (quantity / held.quantity));
   return {
     quantity,
-    cents: wanted,
+    cents,
     holding: { ...held, quantity: held.quantity - quantity, costCents: held.costCents - cost },
-    profitCents: wanted - cost,
+    profitCents: cents - cost,
   };
 }
 

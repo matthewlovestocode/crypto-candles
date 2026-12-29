@@ -42,10 +42,10 @@ export default function Portfolio({ game, worth, prices, coins, onSelectCoin }: 
           <dd>{dollars(game.startingCents)}</dd>
         </dl>
         {worth !== null && worth < MIN_ORDER_CENTS && (
-          <p>You have nothing left to trade with. You can start a new game from All saves.</p>
+          <p>Nothing left to trade with. The start screen has room for a new game.</p>
         )}
         {holdings.length === 0 ? (
-          <p className="muted">You don’t own any coins yet.</p>
+          <p className="muted">No coins yet.</p>
         ) : (
           <ul className="list num">
             {holdings.map(({ coin: symbol, quantity: amount, costCents, value }) => {

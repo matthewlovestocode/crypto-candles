@@ -1,4 +1,5 @@
 import type { Candle, Coin, Interval } from "./markets";
+import type { Offers } from "./rules";
 
 /** How often live prices are reloaded. */
 export const REFRESH_MS = 15_000;
@@ -53,13 +54,15 @@ export async function getCoins(): Promise<Coin[]> {
     .map(({ coin }) => coin);
 }
 
-/** The best prices someone will currently buy (bid) and sell (ask) at. */
-export async function getQuote(symbol: string): Promise<{ bid: number; ask: number }> {
-  const ticker = await getJson<{ bid: string; ask: string }>(
-    `/products/${encodeURIComponent(symbol)}-USD/ticker`,
+/** Everyone currently offering to buy (bids) and sell (asks) a coin, best prices first. */
+export async function getOrderBook(symbol: string): Promise<{ bids: Offers; asks: Offers }> {
+  type Side = [price: string, size: string, orders: number][];
+  const book = await getJson<{ bids: Side; asks: Side }>(
+    `/products/${encodeURIComponent(symbol)}-USD/book?level=2`,
     { cache: "no-store", signal: AbortSignal.timeout(8_000) },
   );
-  return { bid: Number(ticker.bid), ask: Number(ticker.ask) };
+  const offers = (side: Side): Offers => side.map(([price, size]) => [Number(price), Number(size)]);
+  return { bids: offers(book.bids), asks: offers(book.asks) };
 }
 
 // Coinbase rows are [time, low, high, open, close, volume], newest first.

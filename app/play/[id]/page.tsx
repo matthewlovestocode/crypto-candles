@@ -5,7 +5,9 @@ import { currentPlayer } from "@/lib/server/players";
 
 export default async function Page({ params }: PageProps<"/play/[id]">) {
   const player = await currentPlayer();
-  const game = player && findGame(player.id, (await params).id);
-  if (!game) redirect("/");
+  const { id } = await params;
+  const game = player && findGame(player.id, id);
+  // Someone else's game, or one opened while signed out, can still be watched.
+  if (!game) redirect(`/watch/${encodeURIComponent(id)}`);
   return <GameScreen initialGame={game} />;
 }

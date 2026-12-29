@@ -29,3 +29,25 @@ export interface Game {
   /** Newest first. */
   trades: GameTrade[];
 }
+
+/** One game's place in the lobby. */
+export interface Standing {
+  id: string;
+  nickname: string;
+  level: number;
+  home: string;
+  startingCents: number;
+  /** Null while a price is missing. */
+  gainPercent: number | null;
+}
+
+/** What everyone with a game open receives whenever something changes. */
+export interface GameUpdate {
+  game: Game;
+  nickname: string;
+  /** The coin the player is looking at. */
+  coin: string;
+  /** Whether the player has the game open now. */
+  playing: boolean;
+  watching: number;
+}

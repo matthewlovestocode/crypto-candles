@@ -10,6 +10,7 @@ import {
   signOut,
   startGame,
 } from "@/app/actions";
+import Lobby from "./Lobby";
 import Portrait from "./Portrait";
 import { dollars, signedPercent, wholeDollars } from "@/lib/format";
 import type { Game } from "@/lib/game";
@@ -36,7 +37,7 @@ export default function Start({ nickname, games }: Props) {
           <p className="intro">
             You are Mr. Anderson. You sleep on a friend’s couch, and you have some money to trade
             with. The money is fictional. The crypto prices are real and live, and they keep moving
-            while you’re away.
+            while you’re away. Anyone can watch your games.
           </p>
         </div>
       </div>
@@ -46,6 +47,7 @@ export default function Start({ nickname, games }: Props) {
       ) : (
         <Entry onCode={setCode} />
       )}
+      <Lobby you={nickname} />
     </main>
   );
 }
