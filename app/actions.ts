@@ -52,16 +52,31 @@ export async function deleteGame(gameId: string): Promise<Result<void>> {
   redirect("/");
 }
 
+/** Changes a game the player owns and returns it as it is now. */
+async function change(work: (playerId: number) => Game | Promise<Game>): Promise<Result<Game>> {
+  const result = await attempt(async () => work((await players.requirePlayer()).id));
+  // Without this, the browser's Back button could bring back a page with the old balance.
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
 export async function placeOrder(
   gameId: string,
   side: Side,
   coin: string,
   cents: number | "all",
 ): Promise<Result<Game>> {
-  const result = await attempt(async () =>
-    games.trade((await players.requirePlayer()).id, String(gameId), side, String(coin), cents),
-  );
-  // Without this, the browser's Back button could bring back a page with the old balance.
-  if (result.ok) revalidatePath("/", "layout");
-  return result;
+  return change((id) => games.trade(id, String(gameId), side, String(coin), cents));
+}
+
+export async function cashOut(gameId: string, cents: number | "all"): Promise<Result<Game>> {
+  return change((id) => games.cashOut(id, String(gameId), cents));
+}
+
+export async function buyItem(gameId: string, itemId: string): Promise<Result<Game>> {
+  return change((id) => games.buyItem(id, String(gameId), String(itemId)));
+}
+
+export async function updateLevel(gameId: string): Promise<Result<Game>> {
+  return change((id) => games.updateLevel(id, String(gameId)));
 }

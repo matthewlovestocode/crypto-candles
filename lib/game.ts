@@ -17,6 +17,14 @@ export interface Game {
   startingCents: number;
   cashCents: number;
   createdAt: number;
+  /** Spending money: cashed out and not spent yet. */
+  walletCents: number;
+  /** Everything ever cashed out, including what has been spent. */
+  cashedOutCents: number;
+  /** The highest level reached. */
+  level: number;
+  /** Ids of the homes and things bought. */
+  owned: string[];
   holdings: Holding[];
   /** Newest first. */
   trades: GameTrade[];

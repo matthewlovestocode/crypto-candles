@@ -52,6 +52,30 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS trades_by_game ON trades (game_id, id);
 `;
 
+/** Changes made since the first version. Each runs once per database; only ever add to the end. */
+const MIGRATIONS = [
+  `
+  ALTER TABLE games ADD COLUMN wallet_cents INTEGER NOT NULL DEFAULT 0 CHECK (wallet_cents >= 0);
+  ALTER TABLE games ADD COLUMN cashed_out_cents INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE games ADD COLUMN level INTEGER NOT NULL DEFAULT 1;
+
+  CREATE TABLE purchases (
+    game_id TEXT NOT NULL REFERENCES games (id) ON DELETE CASCADE,
+    item TEXT NOT NULL,
+    cents INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (game_id, item)
+  ) STRICT;
+  `,
+];
+
+function migrate(database: DatabaseSync) {
+  const done = Number(database.prepare("PRAGMA user_version").get()!.user_version);
+  MIGRATIONS.slice(done).forEach((sql, index) => {
+    database.exec(`BEGIN IMMEDIATE; ${sql} PRAGMA user_version = ${done + index + 1}; COMMIT;`);
+  });
+}
+
 // Kept on globalThis so reloading code in development doesn't open it again.
 const shared = globalThis as unknown as { gameDb?: DatabaseSync };
 
@@ -59,8 +83,10 @@ export function db(): DatabaseSync {
   if (!shared.gameDb) {
     const dir = process.env.DATA_DIR ?? path.join(process.cwd(), "data");
     mkdirSync(dir, { recursive: true });
-    shared.gameDb = new DatabaseSync(path.join(dir, "game.db"));
-    shared.gameDb.exec(SCHEMA);
+    const database = new DatabaseSync(path.join(dir, "game.db"));
+    database.exec(SCHEMA);
+    migrate(database);
+    shared.gameDb = database;
   }
   return shared.gameDb;
 }

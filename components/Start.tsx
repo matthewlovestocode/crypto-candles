@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import {
   createPlayer,
   deleteGame,
@@ -9,40 +9,18 @@ import {
   signIn,
   signOut,
   startGame,
-  type Result,
 } from "@/app/actions";
 import Portrait from "./Portrait";
-import { dollars, signedPercent } from "@/lib/format";
+import { dollars, signedPercent, wholeDollars } from "@/lib/format";
 import type { Game } from "@/lib/game";
+import { currentHome, totalCents } from "@/lib/life";
 import { SLOTS, STARTING_CENTS, netWorthCents } from "@/lib/rules";
+import { useAction } from "@/lib/useAction";
 import { useLivePrices } from "@/lib/useLivePrices";
 
 interface Props {
   nickname: string | null;
   games: Game[];
-}
-
-/** Runs a server action, keeping track of whether it is busy and what went wrong. */
-function useAction() {
-  const [busy, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  function run<T>(action: () => Promise<Result<T>>, onDone?: (value: T) => void) {
-    setError(null);
-    startTransition(async () => {
-      try {
-        const result = await action();
-        // A successful redirect returns nothing.
-        if (!result) return;
-        if (result.ok) onDone?.(result.value);
-        else setError(result.error);
-      } catch (e) {
-        // Next.js uses a thrown value to redirect, which must carry on upwards.
-        if (e && typeof e === "object" && "digest" in e && String(e.digest).startsWith("NEXT_")) throw e;
-        setError("Something went wrong. Try again.");
-      }
-    });
-  }
-  return { busy, error, run };
 }
 
 export default function Start({ nickname, games }: Props) {
@@ -200,7 +178,7 @@ function SavedGame({ game, prices }: { game: Game; prices: Record<string, number
   const { busy, error, run } = useAction();
   const [deleting, setDeleting] = useState(false);
   const worth = netWorthCents(game.cashCents, game.holdings, prices);
-  const gain = worth === null ? null : (worth / game.startingCents - 1) * 100;
+  const gain = worth === null ? null : (totalCents(game, worth) / game.startingCents - 1) * 100;
 
   return (
     <section className="box stack" aria-label={`Save slot ${game.slot}`}>
@@ -209,7 +187,10 @@ function SavedGame({ game, prices }: { game: Game; prices: Record<string, number
         <p className="worth num">{worth === null ? "…" : dollars(worth)}</p>
         <p className="muted">
           {gain === null ? "Loading prices" : signedPercent(gain)}, started with{" "}
-          {dollars(game.startingCents).replace(".00", "")}
+          {wholeDollars(game.startingCents)}
+        </p>
+        <p>
+          Level {game.level}, {currentHome(game).name}
         </p>
       </div>
       {deleting ? (
@@ -256,7 +237,7 @@ function NewGame({ slot }: { slot: number }) {
             aria-pressed={amount === cents}
             onClick={() => setCents(amount)}
           >
-            {dollars(amount).replace(".00", "")}
+            {wholeDollars(amount)}
           </button>
         ))}
       </div>

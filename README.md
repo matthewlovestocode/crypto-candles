@@ -21,6 +21,9 @@ somewhere else.
 - **Saves:** each player has three slots, and a game is saved after every trade.
 - **Trades** happen on the server at Coinbase's current price: you buy at the lowest offer and sell
   at the highest bid.
+- **Levels** come from a game's total: the portfolio plus everything ever cashed out. They never
+  drop. Each one unlocks a home and a thing to buy.
+- **Cashing out** turns trading cash into spending money for homes and things. It can't go back.
 - **Live prices** arrive in the browser over Coinbase's WebSocket feed. If it drops, the page
   reconnects by itself.
 - **Coins:** every coin that trades in US dollars on Coinbase, most traded first.

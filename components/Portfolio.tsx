@@ -1,10 +1,13 @@
 import { dollars, price as formatPrice, quantity, signedDollars, signedPercent } from "@/lib/format";
 import type { Game } from "@/lib/game";
 import type { Coin } from "@/lib/markets";
-import { netWorthCents } from "@/lib/rules";
+import { totalCents } from "@/lib/life";
+import { MIN_ORDER_CENTS } from "@/lib/rules";
 
 interface Props {
   game: Game;
+  /** What everything is worth, or null while prices load. */
+  worth: number | null;
   prices: Record<string, number>;
   coins: Map<string, Coin>;
   onSelectCoin: (coin: Coin) => void;
@@ -12,9 +15,8 @@ interface Props {
 
 const tone = (value: number) => (value > 0 ? "up" : value < 0 ? "down" : undefined);
 
-export default function Portfolio({ game, prices, coins, onSelectCoin }: Props) {
-  const worth = netWorthCents(game.cashCents, game.holdings, prices);
-  const gain = worth === null ? null : worth - game.startingCents;
+export default function Portfolio({ game, worth, prices, coins, onSelectCoin }: Props) {
+  const gain = worth === null ? null : totalCents(game, worth) - game.startingCents;
   const holdings = game.holdings
     .map((h) => ({ ...h, value: prices[h.coin] === undefined ? null : Math.round(h.quantity * prices[h.coin] * 100) }))
     .sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
@@ -34,9 +36,14 @@ export default function Portfolio({ game, prices, coins, onSelectCoin }: Props) 
         <dl className="facts num">
           <dt>Cash</dt>
           <dd>{dollars(game.cashCents)}</dd>
+          <dt>Cashed out so far</dt>
+          <dd>{dollars(game.cashedOutCents)}</dd>
           <dt>Started with</dt>
           <dd>{dollars(game.startingCents)}</dd>
         </dl>
+        {worth !== null && worth < MIN_ORDER_CENTS && (
+          <p>You have nothing left to trade with. You can start a new game from All saves.</p>
+        )}
         {holdings.length === 0 ? (
           <p className="muted">You don’t own any coins yet.</p>
         ) : (

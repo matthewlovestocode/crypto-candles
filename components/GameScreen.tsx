@@ -1,16 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import HowToRead from "./HowToRead";
+import Life from "./Life";
 import Market from "./Market";
 import OrderForm from "./OrderForm";
 import Portfolio from "./Portfolio";
 import Portrait from "./Portrait";
+import { updateLevel } from "@/app/actions";
 import { getCoins } from "@/lib/coinbase";
 import type { Game } from "@/lib/game";
+import { HOMES, THINGS, currentHome, levelFor, totalCents } from "@/lib/life";
 import { DEFAULT_COIN, type Coin } from "@/lib/markets";
+import { netWorthCents } from "@/lib/rules";
 import { useLivePrices } from "@/lib/useLivePrices";
+
+/** How long to wait before asking again when the server disagrees about a new level. */
+const LEVEL_RETRY_MS = 15_000;
 
 export default function GameScreen({ initialGame }: { initialGame: Game }) {
   const [game, setGame] = useState(initialGame);
@@ -26,6 +33,29 @@ export default function GameScreen({ initialGame }: { initialGame: Game }) {
 
   const bySymbol = useMemo(() => new Map(coins?.map((c) => [c.symbol, c])), [coins]);
   const { prices } = useLivePrices([coin.symbol, ...game.holdings.map((h) => h.coin)]);
+  const worth = netWorthCents(game.cashCents, game.holdings, prices);
+
+  // The server decides the level. This only asks it to look when a new one seems to be reached.
+  const [newLevel, setNewLevel] = useState<number | null>(null);
+  const askedAt = useRef(0);
+  const earned = worth === null ? 1 : levelFor(totalCents(game, worth), game.startingCents);
+  useEffect(() => {
+    if (earned <= game.level || Date.now() - askedAt.current < LEVEL_RETRY_MS) return;
+    askedAt.current = Date.now();
+    updateLevel(game.id).then(
+      (result) => {
+        if (!result.ok || result.value.level <= game.level) return;
+        // Only the level: a trade may have finished in the meantime.
+        const { level } = result.value;
+        setGame((current) => ({ ...current, level }));
+        setNewLevel(level);
+        askedAt.current = 0;
+      },
+      () => {}, // Asked again on a later price change.
+    );
+  }, [earned, game.id, game.level, worth]);
+
+  const unlocked = [...HOMES, ...THINGS].filter((item) => item.level === newLevel);
 
   return (
     <main>
@@ -35,18 +65,36 @@ export default function GameScreen({ initialGame }: { initialGame: Game }) {
           <h1>Mr. Anderson</h1>
         </div>
         <p className="row">
-          <span className="muted">Slot {game.slot}, saved after every trade</span>
+          <a href="#life">
+            Level {game.level}, {currentHome(game).name}
+          </a>
           <Link href="/">All saves</Link>
         </p>
       </div>
+      <div role="status">
+        {newLevel !== null && (
+          <div className="box level-up">
+            <p>
+              <strong>Level {newLevel}.</strong> You can now buy:{" "}
+              {unlocked.map((item) => item.name.toLowerCase()).join(", ")}.
+            </p>
+            <button type="button" onClick={() => setNewLevel(null)}>
+              Close
+            </button>
+          </div>
+        )}
+      </div>
       <div className="game">
-        <Market
-          coin={coin}
-          onSelectCoin={setCoin}
-          coins={coins}
-          coinsFailed={coinsFailed}
-          onRetryCoins={loadCoins}
-        />
+        <div className="main-column">
+          <Market
+            coin={coin}
+            onSelectCoin={setCoin}
+            coins={coins}
+            coinsFailed={coinsFailed}
+            onRetryCoins={loadCoins}
+          />
+          <Life game={game} worth={worth} onChange={setGame} />
+        </div>
         <div className="side">
           <OrderForm
             // Start with an empty form for each coin, so an amount is never carried over.
@@ -56,7 +104,7 @@ export default function GameScreen({ initialGame }: { initialGame: Game }) {
             price={prices[coin.symbol]}
             onTraded={setGame}
           />
-          <Portfolio game={game} prices={prices} coins={bySymbol} onSelectCoin={setCoin} />
+          <Portfolio game={game} worth={worth} prices={prices} coins={bySymbol} onSelectCoin={setCoin} />
         </div>
       </div>
       <HowToRead />

@@ -10,6 +10,9 @@
   chevron.
 - **Prices and money:** the server decides every trade price (`lib/server/games.ts`). Never accept a
   price, quantity or balance from the browser. Money rules live in `lib/rules.ts`.
-- **Storage:** SQLite through Node's built-in `node:sqlite`, in `data/` (or `DATA_DIR`).
+- **Life ladder:** levels, homes, things and their prices live in `lib/life.ts`, as multiples of the
+  starting money.
+- **Storage:** SQLite through Node's built-in `node:sqlite`, in `data/` (or `DATA_DIR`). To change
+  the tables, add a step to the end of `MIGRATIONS` in `lib/server/db.ts`; never edit an old step.
 - **Deploying:** `main` still auto-deploys to a free Render static site, and `render.yaml` describes
   that setup. This branch needs a server and a disk, so don't merge it until those exist.

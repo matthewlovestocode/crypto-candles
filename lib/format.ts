@@ -6,6 +6,11 @@ export function dollars(cents: number): string {
   return cents < 0 ? `−${text}` : text;
 }
 
+/** Leaves off the cents when there are none, for round prices. */
+export function wholeDollars(cents: number): string {
+  return dollars(cents).replace(".00", "");
+}
+
 /** With a plus or minus sign, for gains and losses. */
 export function signedDollars(cents: number): string {
   return cents > 0 ? `+${dollars(cents)}` : dollars(cents);
