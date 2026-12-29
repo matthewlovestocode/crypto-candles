@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import type { GameUpdate } from "@/lib/game";
+import { listMessages } from "@/lib/server/chat";
 import { findPublicGame } from "@/lib/server/games";
 import { currentPlayer } from "@/lib/server/players";
 import { join, roomState } from "@/lib/server/rooms";
@@ -7,7 +8,7 @@ import { join, roomState } from "@/lib/server/rooms";
 /** Regular traffic keeps proxies from closing a quiet connection. */
 const HEARTBEAT_MS = 20_000;
 
-/** Sends a game's state now and after every change, as server-sent events. */
+/** Sends a game's state and chat now and after every change, as server-sent events. */
 export async function GET(request: NextRequest, { params }: RouteContext<"/api/games/[id]/stream">) {
   const { id } = await params;
   const found = findPublicGame(id);
@@ -35,10 +36,15 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/g
           // The visitor has already gone.
         }
       };
+      const sendAs = (name: string, data: unknown) =>
+        send(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
+      sendAs("chat", listMessages(id));
       leave = join(id, isPlayer ? "player" : "watcher", (event) => {
-        const current = event === "closed" ? null : findPublicGame(id);
+        if (event.type === "message") return sendAs("chat-message", event.message);
+        if (event.type === "chat") return sendAs("chat", listMessages(id));
+        const current = event.type === "closed" ? null : findPublicGame(id);
         if (!current) {
-          send("event: closed\ndata: {}\n\n");
+          sendAs("closed", {});
           end();
           return;
         }

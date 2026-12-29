@@ -51,3 +51,12 @@ export interface GameUpdate {
   playing: boolean;
   watching: number;
 }
+
+export interface ChatMessage {
+  id: number;
+  nickname: string;
+  text: string;
+  createdAt: number;
+  /** Written by the person playing the game. */
+  fromPlayer: boolean;
+}

@@ -2,6 +2,8 @@ import { createHash, randomBytes, randomInt } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { RuleError } from "../rules";
 import { db } from "./db";
+import { allow } from "./limits";
+import { hasBlockedWord } from "./words";
 
 export interface Player {
   id: number;
@@ -9,6 +11,7 @@ export interface Player {
 }
 
 const COOKIE = "session";
+const HOUR_MS = 60 * 60_000;
 const YEAR_SECONDS = 365 * 24 * 60 * 60;
 // No 0/O or 1/I/L, which are easy to mix up when copying by hand.
 const CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -20,6 +23,23 @@ const normalizeCode = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g,
 function newCode(): string {
   const letters = Array.from({ length: 16 }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]);
   return letters.join("").replace(/(.{4})(?=.)/g, "$1-");
+}
+
+/**
+ * Limits how often one visitor can do something. Render's network sets this header itself, so
+ * visitors can't fake it. It is missing on a local computer, where there is no limit.
+ */
+async function limitVisitor(action: string, max: number) {
+  const address = (await headers()).get("cf-connecting-ip");
+  if (address && !allow(`${action}:${address}`, max, HOUR_MS)) {
+    throw new RuleError("Too many tries from your connection. Try again in an hour.");
+  }
+}
+
+/** Names that could pass for the game itself. */
+function isReserved(nickname: string): boolean {
+  const plain = nickname.toLowerCase().replace(/[_-]/g, "");
+  return /anderson|^admin|moderator|^system$|^support$/.test(plain);
 }
 
 async function startSession(playerId: number) {
@@ -61,9 +81,13 @@ export async function createPlayer(input: string): Promise<string> {
   if (!/^[\p{L}\p{N}_-]{3,20}$/u.test(nickname)) {
     throw new RuleError("Use 3 to 20 letters, numbers, dashes or underscores, with no spaces.");
   }
+  if (isReserved(nickname) || hasBlockedWord(nickname)) {
+    throw new RuleError("That nickname isn't allowed. Try another.");
+  }
   if (db().prepare("SELECT 1 FROM players WHERE nickname = ?").get(nickname)) {
     throw new RuleError("That nickname is taken.");
   }
+  await limitVisitor("create", 5);
   const code = newCode();
   const { lastInsertRowid } = db()
     .prepare("INSERT INTO players (nickname, code_hash, created_at) VALUES (?, ?, ?)")
@@ -73,6 +97,7 @@ export async function createPlayer(input: string): Promise<string> {
 }
 
 export async function signInWithCode(code: string) {
+  await limitVisitor("sign-in", 30);
   const row = db()
     .prepare("SELECT id FROM players WHERE code_hash = ?")
     .get(hash(normalizeCode(code)));

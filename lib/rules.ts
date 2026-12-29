@@ -3,6 +3,7 @@
 export const SLOTS = [1, 2, 3] as const;
 export const STARTING_CENTS = [1_000_00, 10_000_00, 100_000_00] as const;
 export const MIN_ORDER_CENTS = 1_00;
+export const MAX_MESSAGE_LENGTH = 300;
 
 export type Side = "buy" | "sell";
 

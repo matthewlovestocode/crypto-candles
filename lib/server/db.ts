@@ -67,6 +67,22 @@ const MIGRATIONS = [
     PRIMARY KEY (game_id, item)
   ) STRICT;
   `,
+  `
+  CREATE TABLE messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    game_id TEXT NOT NULL REFERENCES games (id) ON DELETE CASCADE,
+    player_id INTEGER NOT NULL REFERENCES players (id) ON DELETE CASCADE,
+    text TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX messages_by_game ON messages (game_id, id);
+
+  CREATE TABLE mutes (
+    owner_id INTEGER NOT NULL REFERENCES players (id) ON DELETE CASCADE,
+    player_id INTEGER NOT NULL REFERENCES players (id) ON DELETE CASCADE,
+    PRIMARY KEY (owner_id, player_id)
+  ) STRICT;
+  `,
 ];
 
 function migrate(database: DatabaseSync) {

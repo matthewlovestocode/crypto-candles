@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import Chat from "./Chat";
 import HowToRead from "./HowToRead";
 import Life from "./Life";
 import Market from "./Market";
@@ -21,7 +22,14 @@ import { useLivePrices } from "@/lib/useLivePrices";
 /** How long to wait before asking again when the server disagrees about a new level. */
 const LEVEL_RETRY_MS = 15_000;
 
-export default function GameScreen({ initialGame }: { initialGame: Game }) {
+interface Props {
+  initialGame: Game;
+  nickname: string;
+  /** Nicknames the player has muted. */
+  muted: string[];
+}
+
+export default function GameScreen({ initialGame, nickname, muted }: Props) {
   const [game, setGame] = useState(initialGame);
   const [coin, setCoin] = useState<Coin>(DEFAULT_COIN);
   const [watching, setWatching] = useState(0);
@@ -30,7 +38,7 @@ export default function GameScreen({ initialGame }: { initialGame: Game }) {
   const worth = netWorthCents(game.cashCents, game.holdings, prices);
 
   const router = useRouter();
-  const connected = useGameStream(game.id, "player", {
+  const { connected, messages } = useGameStream(game.id, "player", {
     onUpdate: (update) => {
       setGame(update.game);
       setWatching(update.watching);
@@ -93,16 +101,13 @@ export default function GameScreen({ initialGame }: { initialGame: Game }) {
         )}
       </div>
       <div className="game">
-        <div className="main-column">
-          <Market
-            coin={coin}
-            onSelectCoin={setCoin}
-            coins={coins}
-            coinsFailed={failed}
-            onRetryCoins={retry}
-          />
-          <Life game={game} worth={worth} onChange={setGame} />
-        </div>
+        <Market
+          coin={coin}
+          onSelectCoin={setCoin}
+          coins={coins}
+          coinsFailed={failed}
+          onRetryCoins={retry}
+        />
         <div className="side">
           <OrderForm
             // Start with an empty form for each coin, so an amount is never carried over.
@@ -114,6 +119,8 @@ export default function GameScreen({ initialGame }: { initialGame: Game }) {
           />
           <Portfolio game={game} worth={worth} prices={prices} coins={bySymbol} onSelectCoin={setCoin} />
         </div>
+        <Chat gameId={game.id} messages={messages} you={nickname} muted={muted} />
+        <Life game={game} worth={worth} onChange={setGame} />
       </div>
       <HowToRead />
     </main>

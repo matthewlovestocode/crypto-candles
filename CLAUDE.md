@@ -17,5 +17,7 @@
   starting money.
 - **Storage:** SQLite through Node's built-in `node:sqlite`, in `data/` (or `DATA_DIR`). To change
   the tables, add a step to the end of `MIGRATIONS` in `lib/server/db.ts`; never edit an old step.
+- **Abuse limits:** signup and sign-in limits rely on the `cf-connecting-ip` header that Render's
+  network sets. Check that it arrives after the first deploy. Without it there is no limit.
 - **Deploying:** `main` still auto-deploys to a free Render static site, and `render.yaml` describes
   that setup. This branch needs a server and a disk, so don't merge it until those exist.

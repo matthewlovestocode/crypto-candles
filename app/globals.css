@@ -17,7 +17,7 @@ body {
   font: 16px/1.5 system-ui, sans-serif;
 }
 
-main { max-width: 1320px; margin: 0 auto; padding: 32px 20px 48px; }
+main { max-width: 1680px; margin: 0 auto; padding: 32px 20px 48px; }
 
 .market-head, .topbar, .slot-head {
   display: flex;
@@ -162,7 +162,16 @@ button:disabled { opacity: 0.55; cursor: default; }
 
 /* Game screen */
 .topbar { align-items: center; margin-bottom: 20px; }
-.game { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
+.game {
+  display: grid;
+  grid-template: "market side" auto "chat side" auto "life side" 1fr / minmax(0, 1fr) 360px;
+  gap: 24px;
+  align-items: start;
+}
+.game > .market { grid-area: market; }
+.game > .side { grid-area: side; }
+.game > .chat { grid-area: chat; }
+.game > .life { grid-area: life; }
 .side { display: grid; gap: 16px; }
 .facts { display: grid; grid-template-columns: auto auto; gap: 4px 16px; font-size: 14px; }
 .facts dt { color: var(--muted); }
@@ -188,7 +197,6 @@ button:disabled { opacity: 0.55; cursor: default; }
 }
 
 /* Life */
-.main-column { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; min-width: 0; }
 .life { display: grid; gap: 16px; }
 .home { padding: 0; overflow: hidden; }
 .scene { display: block; width: 100%; }
@@ -230,9 +238,24 @@ th:last-child, td:last-child { text-align: right; padding-right: 0; }
 }
 
 @media (max-width: 960px) {
-  .game { grid-template-columns: minmax(0, 1fr); }
-  /* One column: keep trading right under the chart, then the life section. */
-  .main-column { display: contents; }
-  .side { order: 1; }
-  .life { order: 2; }
+  .game { grid-template: "market" "side" "chat" "life" / minmax(0, 1fr); }
+}
+
+/* Chat */
+.chat { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; }
+.chat ul { list-style: none; padding: 0; height: 300px; overflow-y: auto; overscroll-behavior: contain; }
+.chat li { padding: 6px 0; font-size: 15px; overflow-wrap: anywhere; }
+.chat li > p:first-child { display: flex; align-items: baseline; gap: 6px; font-size: 14px; }
+.chat .more { min-height: 24px; margin-left: auto; padding: 0 8px; line-height: 1; }
+.chat li .row { margin: 6px 0; }
+.chat li .row button, .muted-people button { min-height: 32px; font-size: 14px; }
+.chat .input-row input { cursor: text; background: var(--bg); font-size: 16px; min-width: 0; }
+.from-player { color: var(--accent); }
+.muted-people { font-size: 14px; }
+
+/* Room for the chat beside everything else, always in view. */
+@media (min-width: 1440px) {
+  .game { grid-template: "market side chat" auto "life side chat" 1fr / minmax(0, 1fr) 340px 320px; }
+  .game > .chat { position: sticky; top: 20px; height: min(760px, calc(100vh - 40px)); grid-template-rows: auto minmax(0, 1fr) auto; }
+  .chat ul { height: auto; }
 }

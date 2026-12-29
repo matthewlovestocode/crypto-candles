@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { Game } from "@/lib/game";
 import { RuleError, type Side } from "@/lib/rules";
+import * as chat from "@/lib/server/chat";
 import * as games from "@/lib/server/games";
 import * as players from "@/lib/server/players";
 import { tradableCoins } from "@/lib/server/prices";
@@ -91,4 +92,28 @@ export async function showCoin(gameId: string, coin: string): Promise<Result<voi
     if (!(await tradableCoins()).has(coin)) throw new RuleError("That coin can't be shown.");
     setCoin(gameId, coin);
   });
+}
+
+export async function sendMessage(gameId: string, text: string): Promise<Result<void>> {
+  return attempt(async () =>
+    chat.sendMessage(await players.requirePlayer(), String(gameId), String(text)),
+  );
+}
+
+export async function deleteMessage(gameId: string, messageId: number): Promise<Result<void>> {
+  return attempt(async () =>
+    chat.deleteMessage(await players.requirePlayer(), String(gameId), Number(messageId)),
+  );
+}
+
+/** Returns everyone the player has muted. */
+export async function muteAuthor(gameId: string, messageId: number): Promise<Result<string[]>> {
+  return attempt(async () =>
+    chat.muteAuthor(await players.requirePlayer(), String(gameId), Number(messageId)),
+  );
+}
+
+/** Returns everyone the player still has muted. */
+export async function unmute(nickname: string): Promise<Result<string[]>> {
+  return attempt(async () => chat.unmute(await players.requirePlayer(), String(nickname)));
 }

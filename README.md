@@ -23,6 +23,8 @@ somewhere else.
   orders in quiet coins get a worse price, as on a real exchange.
 - **Lobby:** the start screen lists games being played and a leaderboard ranked by percent gain.
   Anyone can watch any game live.
+- **Chat:** every game has one. Anyone can read it, and players can post. The person playing can
+  delete messages and mute people. Links and offensive words are refused.
 - **Levels** come from a game's total: the portfolio plus everything ever cashed out. They never
   drop. Each one unlocks a home and a thing to buy.
 - **Cashing out** turns trading cash into spending money for homes and things. It can't go back.

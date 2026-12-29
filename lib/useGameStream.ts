@@ -1,5 +1,7 @@
 import { useEffect, useEffectEvent, useState } from "react";
-import type { GameUpdate } from "./game";
+import type { ChatMessage, GameUpdate } from "./game";
+
+const MAX_SHOWN = 100;
 
 interface Handlers {
   onUpdate: (update: GameUpdate) => void;
@@ -7,13 +9,14 @@ interface Handlers {
   onClosed: () => void;
 }
 
-/** Follows a game live while the page is visible. Returns whether it is connected. */
+/** Follows a game and its chat live while the page is visible. */
 export function useGameStream(
   gameId: string,
   role: "player" | "watcher",
   { onUpdate, onClosed }: Handlers,
-): boolean {
+): { connected: boolean; messages: ChatMessage[] | null } {
   const [connected, setConnected] = useState(false);
+  const [messages, setMessages] = useState<ChatMessage[] | null>(null);
   const update = useEffectEvent(onUpdate);
   const closed = useEffectEvent(onClosed);
 
@@ -33,6 +36,13 @@ export function useGameStream(
         update(JSON.parse(event.data as string) as GameUpdate);
       };
       source.onerror = () => setConnected(false);
+      source.addEventListener("chat", (event) => {
+        setMessages(JSON.parse(event.data as string) as ChatMessage[]);
+      });
+      source.addEventListener("chat-message", (event) => {
+        const message = JSON.parse(event.data as string) as ChatMessage;
+        setMessages((current) => [...(current ?? []), message].slice(-MAX_SHOWN));
+      });
       source.addEventListener("closed", () => {
         stop();
         closed();
@@ -48,5 +58,5 @@ export function useGameStream(
     };
   }, [gameId, role]);
 
-  return connected;
+  return { connected, messages };
 }
