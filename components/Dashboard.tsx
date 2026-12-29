@@ -4,18 +4,15 @@ import { useCallback, useEffect, useState } from "react";
 import CandleChart from "./CandleChart";
 import CoinPicker from "./CoinPicker";
 import HowToRead from "./HowToRead";
-import { REFRESH_MS, getCandles, getCoins } from "@/lib/coinbase";
-import { DEFAULT_COIN, INTERVALS, type Candle, type Coin, type Interval } from "@/lib/markets";
-
-const NO_CANDLES: Candle[] = [];
+import { getCoins } from "@/lib/coinbase";
+import { DEFAULT_COIN, INTERVALS, type Coin, type Interval } from "@/lib/markets";
+import { useCandles } from "@/lib/useCandles";
 
 export default function Dashboard() {
   const [coin, setCoin] = useState<Coin>(DEFAULT_COIN);
   const [coins, setCoins] = useState<Coin[] | null>(null);
   const [coinsFailed, setCoinsFailed] = useState(false);
   const [interval, setInterval] = useState<Interval>(INTERVALS[3]);
-  const [data, setData] = useState<{ key: string; candles: Candle[] } | null>(null);
-  const [failedKey, setFailedKey] = useState<string | null>(null);
   const [hoverTime, setHoverTime] = useState<number | null>(null);
 
   const loadCoins = useCallback(() => {
@@ -24,38 +21,8 @@ export default function Dashboard() {
   }, []);
   useEffect(loadCoins, [loadCoins]);
 
-  const key = `${coin.symbol}:${interval.id}`;
+  const { key, candles, loaded, failed, live } = useCandles(coin, interval);
 
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function load() {
-      try {
-        const candles = await getCandles(coin, interval, controller.signal);
-        setData({ key, candles });
-        setFailedKey(null);
-      } catch {
-        if (!controller.signal.aborted) setFailedKey(key);
-      }
-    }
-
-    const refresh = () => {
-      if (!document.hidden) void load();
-    };
-    void load();
-    const timer = window.setInterval(refresh, REFRESH_MS);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      controller.abort();
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [coin, interval, key]);
-
-  // Never show the previous coin's candles under the new coin's name.
-  const loaded = data?.key === key;
-  const candles = loaded ? data.candles : NO_CANDLES;
-  const failed = failedKey === key;
   const last = candles.at(-1);
   const shown = candles.find((c) => c.time === hoverTime) ?? last;
 
@@ -133,9 +100,11 @@ export default function Dashboard() {
       </section>
 
       <p className="muted note" role="status">
-        {failed && candles.length > 0
-          ? "Couldn’t refresh, so these prices may be out of date. Retrying shortly."
-          : "Prices from Coinbase, refreshed every 15 seconds. Times are in UTC."}
+        {live
+          ? "Live prices from Coinbase. Times are in UTC."
+          : failed && candles.length > 0
+            ? "Couldn’t refresh, so these prices may be out of date. Retrying shortly."
+            : "Connecting to live prices. Until then, prices refresh every 15 seconds. Times are in UTC."}
       </p>
 
       <HowToRead />

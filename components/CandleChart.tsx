@@ -31,6 +31,7 @@ export default function CandleChart({ candles, decimals, viewKey, onHover }: Pro
   const prices = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const volumes = useRef<ISeriesApi<"Histogram"> | null>(null);
   const fittedKey = useRef<string | null>(null);
+  const drawn = useRef<Candle[]>([]);
 
   useEffect(() => {
     const api = createChart(container.current!, {
@@ -64,6 +65,7 @@ export default function CandleChart({ candles, decimals, viewKey, onHover }: Pro
       api.remove();
       chart.current = null;
       fittedKey.current = null;
+      drawn.current = [];
     };
   }, []);
 
@@ -80,14 +82,28 @@ export default function CandleChart({ candles, decimals, viewKey, onHover }: Pro
     prices.current?.applyOptions({
       priceFormat: { type: "price", precision: decimals, minMove: 10 ** -decimals },
     });
-    prices.current?.setData(candles.map((c) => ({ ...c, time: c.time as UTCTimestamp })));
-    volumes.current?.setData(
-      candles.map((c) => ({
-        time: c.time as UTCTimestamp,
-        value: c.volume,
-        color: c.close >= c.open ? `${UP}55` : `${DOWN}55`,
-      })),
-    );
+  }, [decimals]);
+
+  useEffect(() => {
+    const priceBar = (c: Candle) => ({ ...c, time: c.time as UTCTimestamp });
+    const volumeBar = (c: Candle) => ({
+      time: c.time as UTCTimestamp,
+      value: c.volume,
+      color: c.close >= c.open ? `${UP}55` : `${DOWN}55`,
+    });
+    // Live trades only touch the newest candles and leave the older objects as they were, so
+    // those few can be redrawn alone instead of the whole chart.
+    const settled = drawn.current.length - 1;
+    if (settled > 0 && candles[settled - 1] === drawn.current[settled - 1]) {
+      for (const candle of candles.slice(settled)) {
+        prices.current?.update(priceBar(candle));
+        volumes.current?.update(volumeBar(candle));
+      }
+    } else {
+      prices.current?.setData(candles.map(priceBar));
+      volumes.current?.setData(candles.map(volumeBar));
+    }
+    drawn.current = candles;
     // Live refreshes keep the user's zoom; only a new coin or interval resets it.
     if (candles.length > 0 && fittedKey.current !== viewKey) {
       const wanted = Math.floor((container.current?.clientWidth ?? 900) / 9);
@@ -97,7 +113,7 @@ export default function CandleChart({ candles, decimals, viewKey, onHover }: Pro
       });
       fittedKey.current = viewKey;
     }
-  }, [candles, decimals, viewKey]);
+  }, [candles, viewKey]);
 
   return <div ref={container} className="chart" />;
 }

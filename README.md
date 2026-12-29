@@ -22,6 +22,11 @@ Then open http://localhost:3000.
 The site is plain static files, so it is free to host and never goes to sleep. Each visitor's
 browser gets prices straight from Coinbase.
 
+## Live prices
+
+Chart history is loaded once, then every trade arrives over Coinbase's public WebSocket feed. If the
+feed drops, the app reconnects and reloads prices every 15 seconds in the meantime.
+
 ## Coins
 
 The coin list is loaded from Coinbase on each visit, so new listings appear on their own. The most
