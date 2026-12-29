@@ -6,6 +6,7 @@ import type { Game } from "@/lib/game";
 import { RuleError, type Side } from "@/lib/rules";
 import * as chat from "@/lib/server/chat";
 import * as games from "@/lib/server/games";
+import * as moderation from "@/lib/server/moderation";
 import * as players from "@/lib/server/players";
 import { tradableCoins } from "@/lib/server/prices";
 import { setCoin } from "@/lib/server/rooms";
@@ -116,4 +117,18 @@ export async function muteAuthor(gameId: string, messageId: number): Promise<Res
 /** Returns everyone the player still has muted. */
 export async function unmute(nickname: string): Promise<Result<string[]>> {
   return attempt(async () => chat.unmute(await players.requirePlayer(), String(nickname)));
+}
+
+/** For site moderators. Returns everyone who is blocked. */
+export async function blockPlayer(nickname: string): Promise<Result<string[]>> {
+  return attempt(async () =>
+    moderation.blockPlayer(await players.requirePlayer(), String(nickname)),
+  );
+}
+
+/** For site moderators. Returns everyone who is still blocked. */
+export async function unblockPlayer(nickname: string): Promise<Result<string[]>> {
+  return attempt(async () =>
+    moderation.unblockPlayer(await players.requirePlayer(), String(nickname)),
+  );
 }

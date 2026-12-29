@@ -10,6 +10,7 @@ import {
   signOut,
   startGame,
 } from "@/app/actions";
+import Blocked from "./Blocked";
 import Lobby from "./Lobby";
 import Portrait from "./Portrait";
 import { dollars, signedPercent, wholeDollars } from "@/lib/format";
@@ -22,9 +23,11 @@ import { useLivePrices } from "@/lib/useLivePrices";
 interface Props {
   nickname: string | null;
   games: Game[];
+  /** Given only to site moderators: nicknames of blocked players. */
+  blocked?: string[];
 }
 
-export default function Start({ nickname, games }: Props) {
+export default function Start({ nickname, games, blocked }: Props) {
   // Kept here, above both views, so the code is still on screen after signing in.
   const [code, setCode] = useState<string | null>(null);
 
@@ -48,6 +51,7 @@ export default function Start({ nickname, games }: Props) {
         <Entry onCode={setCode} />
       )}
       <Lobby you={nickname} />
+      {blocked && <Blocked initial={blocked} />}
     </main>
   );
 }

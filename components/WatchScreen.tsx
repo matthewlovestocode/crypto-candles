@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import BlockButton from "./BlockButton";
 import Chat from "./Chat";
 import HowToRead from "./HowToRead";
 import Life from "./Life";
@@ -15,8 +16,16 @@ import { useCoins } from "@/lib/useCoins";
 import { useGameStream } from "@/lib/useGameStream";
 import { useLivePrices } from "@/lib/useLivePrices";
 
+interface Props {
+  initial: GameUpdate;
+  /** The visitor's nickname, or null when signed out. */
+  you: string | null;
+  /** Moderates the whole site. */
+  isModerator: boolean;
+}
+
 /** Someone else's game, live, without any controls that change it. */
-export default function WatchScreen({ initial, you }: { initial: GameUpdate; you: string | null }) {
+export default function WatchScreen({ initial, you, isModerator }: Props) {
   const [update, setUpdate] = useState(initial);
   const [ended, setEnded] = useState(false);
   // Null follows whatever the player is looking at.
@@ -41,7 +50,7 @@ export default function WatchScreen({ initial, you }: { initial: GameUpdate; you
             <h1>{nickname}</h1>
             <p className="muted" role="status">
               {ended
-                ? "This game was deleted"
+                ? "This game is no longer available"
                 : !connected
                   ? "Connecting…"
                   : `${playing ? "Playing as Mr. Anderson now" : "Not playing right now"}, ${watching} watching`}
@@ -50,6 +59,11 @@ export default function WatchScreen({ initial, you }: { initial: GameUpdate; you
         </div>
         <Link href="/">All games</Link>
       </div>
+      {isModerator && !ended && nickname !== you && (
+        <div className="row site-moderation">
+          <BlockButton nickname={nickname} />
+        </div>
+      )}
       <div className="game">
         <div className="market">
           {picked && (
@@ -71,7 +85,7 @@ export default function WatchScreen({ initial, you }: { initial: GameUpdate; you
         <div className="side">
           <Portfolio game={game} worth={worth} prices={prices} coins={bySymbol} onSelectCoin={setPicked} />
         </div>
-        <Chat gameId={game.id} messages={messages} you={you} />
+        <Chat gameId={game.id} messages={messages} you={you} isModerator={isModerator} />
         <Life game={game} worth={worth} />
       </div>
       <HowToRead />

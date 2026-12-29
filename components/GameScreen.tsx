@@ -27,9 +27,11 @@ interface Props {
   nickname: string;
   /** Nicknames the player has muted. */
   muted: string[];
+  /** Moderates the whole site. */
+  isModerator: boolean;
 }
 
-export default function GameScreen({ initialGame, nickname, muted }: Props) {
+export default function GameScreen({ initialGame, nickname, muted, isModerator }: Props) {
   const [game, setGame] = useState(initialGame);
   const [coin, setCoin] = useState<Coin>(DEFAULT_COIN);
   const [watching, setWatching] = useState(0);
@@ -119,7 +121,7 @@ export default function GameScreen({ initialGame, nickname, muted }: Props) {
           />
           <Portfolio game={game} worth={worth} prices={prices} coins={bySymbol} onSelectCoin={setCoin} />
         </div>
-        <Chat gameId={game.id} messages={messages} you={nickname} muted={muted} />
+        <Chat gameId={game.id} messages={messages} you={nickname} muted={muted} isModerator={isModerator} />
         <Life game={game} worth={worth} onChange={setGame} />
       </div>
       <HowToRead />

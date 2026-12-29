@@ -3,8 +3,10 @@ import { DEFAULT_COIN } from "../markets";
 
 export type RoomEvent =
   | { type: "changed" }
-  /** The game was deleted. */
+  /** The game was deleted or hidden. */
   | { type: "closed" }
+  /** The server is about to stop. */
+  | { type: "stopping" }
   | { type: "message"; message: ChatMessage }
   /** Messages were removed, so the whole chat has to be read again. */
   | { type: "chat" };
@@ -20,7 +22,7 @@ interface Room {
 
 // Kept in memory: it only matters while people are connected to this server. On globalThis because
 // Next.js can load this module more than once in the same process.
-const shared = globalThis as unknown as { gameRooms?: Map<string, Room> };
+const shared = globalThis as unknown as { gameRooms?: Map<string, Room>; stopping?: boolean };
 const rooms = (shared.gameRooms ??= new Map());
 
 /** Tells everyone in the room about something. */
@@ -71,3 +73,15 @@ export function setCoin(gameId: string, coin: string) {
 export function playingGames(): Set<string> {
   return new Set([...rooms].filter(([, room]) => room.players.size > 0).map(([id]) => id));
 }
+
+/** Ends every stream so the server can stop. Browsers reconnect to the next one. */
+export function closeAllRooms() {
+  shared.stopping = true;
+  const open = [...rooms.values()];
+  rooms.clear();
+  for (const room of open) {
+    [...room.players, ...room.watchers].forEach((listener) => listener({ type: "stopping" }));
+  }
+}
+
+export const isStopping = () => Boolean(shared.stopping);

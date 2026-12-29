@@ -17,7 +17,12 @@
   starting money.
 - **Storage:** SQLite through Node's built-in `node:sqlite`, in `data/` (or `DATA_DIR`). To change
   the tables, add a step to the end of `MIGRATIONS` in `lib/server/db.ts`; never edit an old step.
-- **Abuse limits:** signup and sign-in limits rely on the `cf-connecting-ip` header that Render's
-  network sets. Check that it arrives after the first deploy. Without it there is no limit.
-- **Deploying:** `main` still auto-deploys to a free Render static site, and `render.yaml` describes
-  that setup. This branch needs a server and a disk, so don't merge it until those exist.
+- **Abuse limits:** signup and sign-in limits rely on a `cf-connecting-ip` header from Render's
+  network, which its docs don't promise. After the first deploy, check that it arrives and that a
+  visitor can't fake it. Without it there is no limit, and the server logs a warning.
+- **Moderators:** the `MODERATORS` setting lists nicknames that can block players site-wide. Create
+  the player before adding its name; a listed name can't be registered.
+- **Stopping:** open game streams would hold up a restart, so `instrumentation.ts` ends them when the
+  server is told to stop. Anything else that keeps a request open needs the same.
+- **Deploying:** `render.yaml` describes the game's server and disk, which don't exist yet. `main`
+  still auto-deploys to the old free static site (`crypto-candles`), so turn that off before merging.

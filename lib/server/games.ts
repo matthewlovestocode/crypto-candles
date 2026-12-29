@@ -208,14 +208,15 @@ export async function updateLevel(playerId: number, gameId: string): Promise<Gam
   });
 }
 
-/** Any game, for anyone to watch. */
+/** Any game, for anyone to watch, unless its player is blocked. */
 export function findPublicGame(
   gameId: string,
 ): { game: Game; playerId: number; nickname: string } | null {
   const row = db()
     .prepare(
       `SELECT games.*, players.nickname FROM games
-       JOIN players ON players.id = games.player_id WHERE games.id = ?`,
+       JOIN players ON players.id = games.player_id
+       WHERE games.id = ? AND players.blocked_at IS NULL`,
     )
     .get(gameId);
   return row
@@ -234,7 +235,8 @@ async function loadStandings(): Promise<Standings> {
     .prepare(
       `SELECT games.*, players.nickname,
          EXISTS (SELECT 1 FROM trades WHERE trades.game_id = games.id) AS traded
-       FROM games JOIN players ON players.id = games.player_id`,
+       FROM games JOIN players ON players.id = games.player_id
+       WHERE players.blocked_at IS NULL`,
     )
     .all();
   const holdings = db().prepare("SELECT game_id, coin, quantity, cost_cents FROM holdings").all();

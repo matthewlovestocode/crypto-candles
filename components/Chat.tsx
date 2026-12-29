@@ -6,6 +6,7 @@ import { deleteMessage, muteAuthor, sendMessage, unmute } from "@/app/actions";
 import type { ChatMessage } from "@/lib/game";
 import { MAX_MESSAGE_LENGTH } from "@/lib/rules";
 import { useAction } from "@/lib/useAction";
+import BlockButton from "./BlockButton";
 
 interface Props {
   gameId: string;
@@ -13,14 +14,16 @@ interface Props {
   messages: ChatMessage[] | null;
   /** The visitor's nickname, or null when signed out. */
   you: string | null;
-  /** Given only to the person playing, who can moderate: the nicknames they have muted. */
+  /** Given only to the person playing, who can mute people: the nicknames they have muted. */
   muted?: string[];
+  /** Moderates the whole site. */
+  isModerator: boolean;
 }
 
 /** How close to the bottom still counts as reading the newest messages. */
 const NEAR_BOTTOM_PX = 60;
 
-export default function Chat({ gameId, messages, you, muted: initialMuted }: Props) {
+export default function Chat({ gameId, messages, you, muted: initialMuted, isModerator }: Props) {
   const send = useAction();
   const moderate = useAction();
   const [text, setText] = useState("");
@@ -28,7 +31,7 @@ export default function Chat({ gameId, messages, you, muted: initialMuted }: Pro
   const [selected, setSelected] = useState<number | null>(null);
   const log = useRef<HTMLUListElement>(null);
   const atBottom = useRef(true);
-  const isModerator = initialMuted !== undefined;
+  const isPlaying = initialMuted !== undefined;
 
   // Follow new messages, unless the reader has scrolled up to older ones.
   useEffect(() => {
@@ -77,7 +80,7 @@ export default function Chat({ gameId, messages, you, muted: initialMuted }: Pro
                     minute: "2-digit",
                   })}
                 </time>
-                {(isModerator || yours) && (
+                {(isPlaying || isModerator || yours) && (
                   <button
                     type="button"
                     className="quiet more"
@@ -99,7 +102,7 @@ export default function Chat({ gameId, messages, you, muted: initialMuted }: Pro
                   >
                     Delete
                   </button>
-                  {isModerator && !yours && (
+                  {isPlaying && !yours && (
                     <button
                       type="button"
                       disabled={moderate.busy}
@@ -108,6 +111,7 @@ export default function Chat({ gameId, messages, you, muted: initialMuted }: Pro
                       Mute {message.nickname}
                     </button>
                   )}
+                  {isModerator && !yours && <BlockButton nickname={message.nickname} />}
                 </div>
               )}
             </li>

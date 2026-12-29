@@ -259,3 +259,7 @@ th:last-child, td:last-child { text-align: right; padding-right: 0; }
   .game > .chat { position: sticky; top: 20px; height: min(760px, calc(100vh - 40px)); grid-template-rows: auto minmax(0, 1fr) auto; }
   .chat ul { height: auto; }
 }
+
+/* Site moderators */
+.blocked { margin-top: 40px; }
+.site-moderation { margin-bottom: 20px; }

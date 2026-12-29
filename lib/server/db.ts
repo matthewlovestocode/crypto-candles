@@ -83,6 +83,7 @@ const MIGRATIONS = [
     PRIMARY KEY (owner_id, player_id)
   ) STRICT;
   `,
+  `ALTER TABLE players ADD COLUMN blocked_at INTEGER;`,
 ];
 
 function migrate(database: DatabaseSync) {
@@ -92,12 +93,14 @@ function migrate(database: DatabaseSync) {
   });
 }
 
+export const dataDir = () => process.env.DATA_DIR ?? path.join(process.cwd(), "data");
+
 // Kept on globalThis so reloading code in development doesn't open it again.
 const shared = globalThis as unknown as { gameDb?: DatabaseSync };
 
 export function db(): DatabaseSync {
   if (!shared.gameDb) {
-    const dir = process.env.DATA_DIR ?? path.join(process.cwd(), "data");
+    const dir = dataDir();
     mkdirSync(dir, { recursive: true });
     const database = new DatabaseSync(path.join(dir, "game.db"));
     database.exec(SCHEMA);

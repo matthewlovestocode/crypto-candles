@@ -2,7 +2,7 @@ import type { ChatMessage } from "../game";
 import { MAX_MESSAGE_LENGTH, RuleError } from "../rules";
 import { db, transaction } from "./db";
 import { allow } from "./limits";
-import type { Player } from "./players";
+import { isModerator, type Player } from "./players";
 import { publish } from "./rooms";
 import { cleanLine, hasBlockedWord, hasLink } from "./words";
 
@@ -78,10 +78,10 @@ function findAuthor(gameId: string, messageId: number): number {
   return Number(row.player_id);
 }
 
-/** For the person playing, and for whoever wrote the message. */
+/** For the person playing, site moderators, and whoever wrote the message. */
 export function deleteMessage(player: Player, gameId: string, messageId: number) {
-  const isOwner = gameOwner(gameId) === player.id;
-  if (!isOwner && findAuthor(gameId, messageId) !== player.id) {
+  const canModerate = gameOwner(gameId) === player.id || isModerator(player.nickname);
+  if (!canModerate && findAuthor(gameId, messageId) !== player.id) {
     throw new RuleError("You can only delete your own messages.");
   }
   db().prepare("DELETE FROM messages WHERE id = ? AND game_id = ?").run(messageId, gameId);

@@ -1,9 +1,25 @@
+# The game: one server with a disk. The disk means only one copy can run at a time, which the game
+# needs anyway because its live rooms are kept in memory.
 services:
   - type: web
-    name: crypto-candles
-    runtime: static
+    name: mr-anderson
+    runtime: node
+    plan: 0.5c-512mb
+    region: oregon
+    branch: main
     buildCommand: npm ci --include=dev && npm run build
-    staticPublishPath: ./out
+    # Started directly, not through npm, so the signal to stop reaches it.
+    startCommand: node_modules/.bin/next start
+    healthCheckPath: /api/health
+    disk:
+      name: saved-games
+      mountPath: /var/data
+      sizeGB: 1
     envVars:
       - key: NODE_VERSION
-        value: "24"
+        value: "26"
+      - key: DATA_DIR
+        value: /var/data
+      # Nicknames of site moderators, separated by commas. Create the player first, then set this.
+      - key: MODERATORS
+        sync: false

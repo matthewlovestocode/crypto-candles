@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import type { ChatMessage, GameUpdate } from "./game";
 
 const MAX_SHOWN = 100;
+const RETRY_MS = 4_000;
 
 interface Handlers {
   onUpdate: (update: GameUpdate) => void;
@@ -22,7 +23,9 @@ export function useGameStream(
 
   useEffect(() => {
     let source: EventSource | null = null;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     const stop = () => {
+      clearTimeout(retry);
       source?.close();
       source = null;
       setConnected(false);
@@ -35,7 +38,13 @@ export function useGameStream(
         setConnected(true);
         update(JSON.parse(event.data as string) as GameUpdate);
       };
-      source.onerror = () => setConnected(false);
+      source.onerror = () => {
+        setConnected(false);
+        // The browser gives up after an error page, which is what it gets while the server restarts.
+        if (source?.readyState !== EventSource.CLOSED) return;
+        stop();
+        retry = setTimeout(start, RETRY_MS);
+      };
       source.addEventListener("chat", (event) => {
         setMessages(JSON.parse(event.data as string) as ChatMessage[]);
       });
