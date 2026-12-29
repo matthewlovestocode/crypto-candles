@@ -1,33 +1,26 @@
-# Crypto Candles
+# Mr. Anderson
 
-Live candlestick charts for every cryptocurrency that trades in US dollars on Coinbase, with search. Built with Next.js, TypeScript and
-[Lightweight Charts](https://github.com/tradingview/lightweight-charts), using Coinbase's public
-market data. No API key or database is needed.
+A trading simulation game. You play Mr. Anderson, who sleeps on a friend's couch and trades
+fictional money at real, live crypto prices from Coinbase's public market data. No API key is
+needed. Built with Next.js, TypeScript, SQLite and
+[Lightweight Charts](https://github.com/tradingview/lightweight-charts).
 
 ## Run it locally
 
-Needs Node 22 or later.
+Needs Node 24 or later.
 
     npm install
     npm run dev
 
-Then open http://localhost:3000.
+Then open http://localhost:3000. Saved games are kept in `data/`. Set `DATA_DIR` to keep them
+somewhere else.
 
-## Deploy to Render
+## How it works
 
-1. Push this folder to a GitHub repository.
-2. In Render, choose **New > Blueprint** and pick the repository. Render reads `render.yaml`.
-3. Approve the static site.
-
-The site is plain static files, so it is free to host and never goes to sleep. Each visitor's
-browser gets prices straight from Coinbase.
-
-## Live prices
-
-Chart history is loaded once, then every trade arrives over Coinbase's public WebSocket feed. If the
-feed drops, the app reconnects and reloads prices every 15 seconds in the meantime.
-
-## Coins
-
-The coin list is loaded from Coinbase on each visit, so new listings appear on their own. The most
-traded coins come first.
+- **Players** have a nickname and a recovery code, which signs them in on another device.
+- **Saves:** each player has three slots, and a game is saved after every trade.
+- **Trades** happen on the server at Coinbase's current price: you buy at the lowest offer and sell
+  at the highest bid.
+- **Live prices** arrive in the browser over Coinbase's WebSocket feed. If it drops, the page
+  reconnects by itself.
+- **Coins:** every coin that trades in US dollars on Coinbase, most traded first.

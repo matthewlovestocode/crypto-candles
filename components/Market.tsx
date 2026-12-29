@@ -1,25 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import CandleChart from "./CandleChart";
 import CoinPicker from "./CoinPicker";
-import HowToRead from "./HowToRead";
-import { getCoins } from "@/lib/coinbase";
-import { DEFAULT_COIN, INTERVALS, type Coin, type Interval } from "@/lib/markets";
+import { INTERVALS, type Coin, type Interval } from "@/lib/markets";
 import { useCandles } from "@/lib/useCandles";
 
-export default function Dashboard() {
-  const [coin, setCoin] = useState<Coin>(DEFAULT_COIN);
-  const [coins, setCoins] = useState<Coin[] | null>(null);
-  const [coinsFailed, setCoinsFailed] = useState(false);
+interface Props {
+  coin: Coin;
+  onSelectCoin: (coin: Coin) => void;
+  coins: Coin[] | null;
+  coinsFailed: boolean;
+  onRetryCoins: () => void;
+}
+
+/** The live chart, with the controls for choosing what it shows. */
+export default function Market({ coin, onSelectCoin, coins, coinsFailed, onRetryCoins }: Props) {
   const [interval, setInterval] = useState<Interval>(INTERVALS[3]);
   const [hoverTime, setHoverTime] = useState<number | null>(null);
-
-  const loadCoins = useCallback(() => {
-    setCoinsFailed(false);
-    getCoins().then(setCoins, () => setCoinsFailed(true));
-  }, []);
-  useEffect(loadCoins, [loadCoins]);
 
   const { key, candles, loaded, failed, live } = useCandles(coin, interval);
 
@@ -34,22 +32,22 @@ export default function Dashboard() {
   const change = shown ? ((shown.close - shown.open) / shown.open) * 100 : 0;
 
   return (
-    <main>
-      <header>
+    <section className="market" aria-label="Market">
+      <div className="market-head">
         <div>
-          <h1>
+          <h2>
             {coin.name} <span className="muted">{coin.symbol}/USD</span>
-          </h1>
+          </h2>
           <p className="price">{last ? `$${price(last.close)}` : "–"}</p>
         </div>
         <CoinPicker
           coins={coins}
           failed={coinsFailed}
-          onRetry={loadCoins}
+          onRetry={onRetryCoins}
           selected={coin}
-          onSelect={setCoin}
+          onSelect={onSelectCoin}
         />
-      </header>
+      </div>
 
       <div className="intervals" role="group" aria-label="Time per candle">
         {INTERVALS.map((i) => (
@@ -65,7 +63,7 @@ export default function Dashboard() {
         ))}
       </div>
 
-      <section className="panel" aria-label={`${coin.name} candlestick chart`}>
+      <div className="panel" role="group" aria-label={`${coin.name} candlestick chart`}>
         <dl className="ohlc">
           {(["open", "high", "low", "close"] as const).map((field) => (
             <div key={field}>
@@ -97,7 +95,7 @@ export default function Dashboard() {
             </p>
           )}
         </div>
-      </section>
+      </div>
 
       <p className="muted note" role="status">
         {live
@@ -106,8 +104,6 @@ export default function Dashboard() {
             ? "Couldn’t refresh, so these prices may be out of date. Retrying shortly."
             : "Connecting to live prices. Until then, prices refresh every 15 seconds. Times are in UTC."}
       </p>
-
-      <HowToRead />
-    </main>
+    </section>
   );
 }

@@ -37,12 +37,12 @@ export default function CandleChart({ candles, decimals, viewKey, onHover }: Pro
     const api = createChart(container.current!, {
       autoSize: true,
       layout: {
-        background: { type: ColorType.Solid, color: "#171c25" },
-        textColor: "#9aa5b5",
+        background: { type: ColorType.Solid, color: "#0e1411" },
+        textColor: "#93a69a",
       },
-      grid: { vertLines: { color: "#212835" }, horzLines: { color: "#212835" } },
-      rightPriceScale: { borderColor: "#2b3443" },
-      timeScale: { borderColor: "#2b3443", timeVisible: true, secondsVisible: false },
+      grid: { vertLines: { color: "#18211c" }, horzLines: { color: "#18211c" } },
+      rightPriceScale: { borderColor: "#26322b" },
+      timeScale: { borderColor: "#26322b", timeVisible: true, secondsVisible: false },
     });
     chart.current = api;
     prices.current = api.addSeries(CandlestickSeries, {

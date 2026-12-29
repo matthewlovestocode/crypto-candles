@@ -1,0 +1,79 @@
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+
+const SCHEMA = `
+  PRAGMA journal_mode = WAL;
+  PRAGMA foreign_keys = ON;
+
+  CREATE TABLE IF NOT EXISTS players (
+    id INTEGER PRIMARY KEY,
+    nickname TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    code_hash TEXT NOT NULL UNIQUE,
+    created_at INTEGER NOT NULL
+  ) STRICT;
+
+  CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY,
+    player_id INTEGER NOT NULL REFERENCES players (id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL
+  ) STRICT;
+
+  CREATE TABLE IF NOT EXISTS games (
+    id TEXT PRIMARY KEY,
+    player_id INTEGER NOT NULL REFERENCES players (id) ON DELETE CASCADE,
+    slot INTEGER NOT NULL CHECK (slot BETWEEN 1 AND 3),
+    starting_cents INTEGER NOT NULL,
+    cash_cents INTEGER NOT NULL CHECK (cash_cents >= 0),
+    created_at INTEGER NOT NULL,
+    UNIQUE (player_id, slot)
+  ) STRICT;
+
+  CREATE TABLE IF NOT EXISTS holdings (
+    game_id TEXT NOT NULL REFERENCES games (id) ON DELETE CASCADE,
+    coin TEXT NOT NULL,
+    quantity REAL NOT NULL CHECK (quantity > 0),
+    cost_cents INTEGER NOT NULL,
+    PRIMARY KEY (game_id, coin)
+  ) STRICT;
+
+  CREATE TABLE IF NOT EXISTS trades (
+    id INTEGER PRIMARY KEY,
+    game_id TEXT NOT NULL REFERENCES games (id) ON DELETE CASCADE,
+    side TEXT NOT NULL CHECK (side IN ('buy', 'sell')),
+    coin TEXT NOT NULL,
+    quantity REAL NOT NULL,
+    price REAL NOT NULL,
+    cents INTEGER NOT NULL,
+    profit_cents INTEGER,
+    created_at INTEGER NOT NULL
+  ) STRICT;
+
+  CREATE INDEX IF NOT EXISTS trades_by_game ON trades (game_id, id);
+`;
+
+// Kept on globalThis so reloading code in development doesn't open it again.
+const shared = globalThis as unknown as { gameDb?: DatabaseSync };
+
+export function db(): DatabaseSync {
+  if (!shared.gameDb) {
+    const dir = process.env.DATA_DIR ?? path.join(process.cwd(), "data");
+    mkdirSync(dir, { recursive: true });
+    shared.gameDb = new DatabaseSync(path.join(dir, "game.db"));
+    shared.gameDb.exec(SCHEMA);
+  }
+  return shared.gameDb;
+}
+
+/** Runs `work` so that either all of its changes are saved or none are. It must not be async. */
+export function transaction<T>(work: () => T): T {
+  db().exec("BEGIN IMMEDIATE");
+  try {
+    const result = work();
+    db().exec("COMMIT");
+    return result;
+  } catch (error) {
+    db().exec("ROLLBACK");
+    throw error;
+  }
+}

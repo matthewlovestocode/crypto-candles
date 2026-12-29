@@ -1,0 +1,67 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import type { Game } from "@/lib/game";
+import { RuleError, type Side } from "@/lib/rules";
+import * as games from "@/lib/server/games";
+import * as players from "@/lib/server/players";
+
+export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
+
+/** Sends broken rules back as messages. Anything else is a real failure and is thrown. */
+async function attempt<T>(work: () => Promise<T>): Promise<Result<T>> {
+  try {
+    return { ok: true, value: await work() };
+  } catch (error) {
+    if (error instanceof RuleError) return { ok: false, error: error.message };
+    throw error;
+  }
+}
+
+export async function createPlayer(nickname: string): Promise<Result<string>> {
+  return attempt(() => players.createPlayer(String(nickname)));
+}
+
+export async function signIn(code: string): Promise<Result<void>> {
+  return attempt(() => players.signInWithCode(String(code)));
+}
+
+export async function signOut(): Promise<void> {
+  await players.endSession();
+  redirect("/");
+}
+
+export async function newRecoveryCode(): Promise<Result<string>> {
+  return attempt(async () => players.replaceCode(await players.requirePlayer()));
+}
+
+export async function startGame(slot: number, startingCents: number): Promise<Result<void>> {
+  const result = await attempt(async () =>
+    games.createGame((await players.requirePlayer()).id, slot, startingCents),
+  );
+  if (!result.ok) return result;
+  redirect(`/play/${result.value}`);
+}
+
+export async function deleteGame(gameId: string): Promise<Result<void>> {
+  const result = await attempt(async () =>
+    games.deleteGame((await players.requirePlayer()).id, String(gameId)),
+  );
+  if (!result.ok) return result;
+  redirect("/");
+}
+
+export async function placeOrder(
+  gameId: string,
+  side: Side,
+  coin: string,
+  cents: number | "all",
+): Promise<Result<Game>> {
+  const result = await attempt(async () =>
+    games.trade((await players.requirePlayer()).id, String(gameId), side, String(coin), cents),
+  );
+  // Without this, the browser's Back button could bring back a page with the old balance.
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}

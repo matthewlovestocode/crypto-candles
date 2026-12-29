@@ -1,5 +1,8 @@
-import Dashboard from "@/components/Dashboard";
+import Start from "@/components/Start";
+import { listGames } from "@/lib/server/games";
+import { currentPlayer } from "@/lib/server/players";
 
-export default function Page() {
-  return <Dashboard />;
+export default async function Page() {
+  const player = await currentPlayer();
+  return <Start nickname={player?.nickname ?? null} games={player ? listGames(player.id) : []} />;
 }

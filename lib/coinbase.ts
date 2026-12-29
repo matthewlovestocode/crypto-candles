@@ -53,6 +53,15 @@ export async function getCoins(): Promise<Coin[]> {
     .map(({ coin }) => coin);
 }
 
+/** The best prices someone will currently buy (bid) and sell (ask) at. */
+export async function getQuote(symbol: string): Promise<{ bid: number; ask: number }> {
+  const ticker = await getJson<{ bid: string; ask: string }>(
+    `/products/${encodeURIComponent(symbol)}-USD/ticker`,
+    { cache: "no-store", signal: AbortSignal.timeout(8_000) },
+  );
+  return { bid: Number(ticker.bid), ask: Number(ticker.ask) };
+}
+
 // Coinbase rows are [time, low, high, open, close, volume], newest first.
 type Row = [number, number, number, number, number, number];
 
